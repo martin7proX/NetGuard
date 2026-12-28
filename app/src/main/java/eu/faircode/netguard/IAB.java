@@ -176,6 +176,8 @@ public class IAB implements ServiceConnection {
     }
 
     public static boolean isPurchased(String sku, Context context) {
+        return true;
+        /*
         try {
             if (Util.isDebuggable(context)) {
                 SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
@@ -194,6 +196,7 @@ public class IAB implements ServiceConnection {
         } catch (SecurityException ignored) {
             return false;
         }
+        */
     }
 
     public static boolean isPurchasedAny(Context context) {
