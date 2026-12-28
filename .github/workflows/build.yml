@@ -1,6 +1,7 @@
 name: Build NetGuard APK
 
 on:
+  push:
   workflow_dispatch:
 
 jobs:
