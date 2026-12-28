@@ -137,7 +137,7 @@ public class IAB implements ServiceConnection {
     }
 
     public boolean isPurchased(String sku, String type) throws RemoteException {
-        return getPurchases(type).contains(sku);
+        return true; // getPurchases(type).contains(sku);
     }
 
     public List<String> getPurchases(String type) throws RemoteException {
