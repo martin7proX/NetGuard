@@ -17,13 +17,21 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Build Debug APK
+      - name: Create dummy keystore
+        run: |
+          keytool -genkeypair -v -keystore release.jks -alias netguard -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=NetGuard, OU=Dev, O=NetGuard, L=Prague, S=CZ, C=CZ"
+          echo "storeFile=../release.jks" > keystore.properties
+          echo "storePassword=android" >> keystore.properties
+          echo "keyAlias=netguard" >> keystore.properties
+          echo "keyPassword=android" >> keystore.properties
+
+      - name: Build Release APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: NetGuard-Pro-Unlocked
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/release/*.apk
