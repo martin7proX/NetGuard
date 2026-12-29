@@ -28,4 +28,7 @@
         android:id="@+id/menu_time"
         android:enabled="false"
         android:title="" />
+    <item
+        android:id="@+id/menu_regex"
+        android:title="Pravidlo (Regex)..." />
 </menu>
