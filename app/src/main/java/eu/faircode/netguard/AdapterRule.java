@@ -61,6 +61,11 @@ import android.widget.PopupMenu;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.text.TextUtils;
+import android.widget.EditText;
+
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
@@ -714,6 +719,8 @@ public class AdapterRule extends RecyclerView.Adapter<AdapterRule.ViewHolder> im
                     PopupMenu popup = new PopupMenu(context, anchor);
                     popup.inflate(R.menu.access);
 
+                    popup.getMenu().findItem(R.id.menu_regex).setVisible(!Util.isNumericAddress(daddr));
+
                     popup.getMenu().findItem(R.id.menu_host).setTitle(
                             Util.getProtocolName(protocol, version, false) + " " +
                                     daddr + (dport > 0 ? "/" + dport : ""));
@@ -798,6 +805,51 @@ public class AdapterRule extends RecyclerView.Adapter<AdapterRule.ViewHolder> im
                                     ClipData clip = ClipData.newPlainText("netguard", daddr);
                                     clipboard.setPrimaryClip(clip);
                                     return true;
+                                    case R.id.menu_regex:
+                                    String suggestion = daddr;
+                                    if (daddr != null && !Util.isNumericAddress(daddr)) {
+                                        String[] parts = daddr.split("\\.");
+                                        if (parts.length > 2) {
+                                            suggestion = "^(.*\\.)?" + parts[parts.length - 2] + "\\." + parts[parts.length - 1] + "$";
+                                        } else if (parts.length == 2) {
+                                            suggestion = "^(.*\\.)?" + parts[0] + "\\." + parts[1] + "$";
+                                        }
+                                    }
+
+                                    final EditText input = new EditText(context);
+                                    input.setText(suggestion);
+                                    input.setSingleLine(true);
+                                    input.setSelection(input.getText().length());
+
+                                    new AlertDialog.Builder(context)
+                                            .setTitle("Regex pravidlo")
+                                            .setView(input)
+                                            .setPositiveButton("Povolit", new DialogInterface.OnClickListener() {
+                                                @Override
+                                                public void onClick(DialogInterface dialog, int which) {
+                                                    String regexRule = input.getText().toString().trim();
+                                                    if (!TextUtils.isEmpty(regexRule)) {
+                                                        DatabaseHelper.getInstance(context).updateAccess(
+                                                                rule.uid, version, protocol, regexRule, dport, time, 0, -1);
+                                                        ServiceSinkhole.reload("regex allow", context, false);
+                                                    }
+                                                }
+                                            })
+                                            .setNeutralButton("Blokovat", new DialogInterface.OnClickListener() {
+                                                @Override
+                                                public void onClick(DialogInterface dialog, int which) {
+                                                    String regexRule = input.getText().toString().trim();
+                                                    if (!TextUtils.isEmpty(regexRule)) {
+                                                        DatabaseHelper.getInstance(context).updateAccess(
+                                                                rule.uid, version, protocol, regexRule, dport, time, 1, -1);
+                                                        ServiceSinkhole.reload("regex block", context, false);
+                                                    }
+                                                }
+                                            })
+                                            .setNegativeButton("Zrušit", null)
+                                            .show();
+                                    result = true;
+                                    break;
                             }
 
                             if (menu == R.id.menu_allow || menu == R.id.menu_block || menu == R.id.menu_reset)
