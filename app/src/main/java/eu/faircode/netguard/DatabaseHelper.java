@@ -42,6 +42,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
+import android.database.MatrixCursor;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+
 public class DatabaseHelper extends SQLiteOpenHelper {
     private static final String TAG = "NetGuard.Database";
 
@@ -949,18 +953,88 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         try {
             SQLiteDatabase db = this.getReadableDatabase();
 
-            // There is a segmented index on dns.qname
-            // There is an index on access.daddr and access.block
+            String[] columns = new String[]{"uid", "version", "protocol", "daddr", "resource", "dport", "block", "time", "ttl"};
+            MatrixCursor result = new MatrixCursor(columns);
+
+            // 1. Standardní pravidla (přesná shoda)
             String query = "SELECT a.uid, a.version, a.protocol, a.daddr, d.resource, a.dport, a.block, d.time, d.ttl";
             query += " FROM access AS a";
             query += " LEFT JOIN dns AS d";
             query += "   ON d.qname = a.daddr";
             query += " WHERE a.block >= 0";
+            query += " AND a.daddr NOT LIKE '^%' AND a.daddr NOT LIKE '%*%'";
             query += " AND (d.time IS NULL OR d.time + d.ttl >= " + now + ")";
             if (dname != null)
                 query += " AND a.daddr = ?";
 
-            return db.rawQuery(query, dname == null ? new String[]{} : new String[]{dname});
+            try (Cursor c = db.rawQuery(query, dname == null ? new String[]{} : new String[]{dname})) {
+                while (c.moveToNext()) {
+                    result.addRow(new Object[]{
+                            c.getInt(0),
+                            c.getInt(1),
+                            c.getInt(2),
+                            c.getString(3),
+                            c.isNull(4) ? null : c.getString(4),
+                            c.getInt(5),
+                            c.getInt(6),
+                            c.isNull(7) ? null : c.getLong(7),
+                            c.isNull(8) ? null : c.getLong(8)
+                    });
+                }
+            }
+
+            // 2. Regex pravidla (začínají na ^ nebo obsahují *)
+            String regexQuery = "SELECT uid, version, protocol, daddr, dport, block FROM access";
+            regexQuery += " WHERE block >= 0 AND (daddr LIKE '^%' OR daddr LIKE '%*%')";
+
+            try (Cursor cr = db.rawQuery(regexQuery, null)) {
+                while (cr.moveToNext()) {
+                    int uid = cr.getInt(0);
+                    int version = cr.getInt(1);
+                    int protocol = cr.getInt(2);
+                    String patternStr = cr.getString(3);
+                    int dport = cr.getInt(4);
+                    int block = cr.getInt(5);
+
+                    Pattern pattern;
+                    try {
+                        pattern = Pattern.compile(patternStr, Pattern.CASE_INSENSITIVE);
+                    } catch (PatternSyntaxException ex) {
+                        Log.e(TAG, "Invalid regex: " + patternStr, ex);
+                        continue;
+                    }
+
+                    // Pokud je zadaný konkrétní dname (při DNS dotazu), zkontrolujeme ho rovnou
+                    if (dname != null && !pattern.matcher(dname).matches())
+                        continue;
+
+                    String dnsQuery = "SELECT qname, resource, time, ttl FROM dns";
+                    dnsQuery += " WHERE (time IS NULL OR time + ttl >= " + now + ")";
+                    if (dname != null)
+                        dnsQuery += " AND qname = ?";
+
+                    try (Cursor cd = db.rawQuery(dnsQuery, dname == null ? new String[]{} : new String[]{dname})) {
+                        while (cd.moveToNext()) {
+                            String qname = cd.getString(0);
+                            if (qname != null && pattern.matcher(qname).matches()) {
+                                result.addRow(new Object[]{
+                                        uid,
+                                        version,
+                                        protocol,
+                                        patternStr,
+                                        cd.isNull(1) ? null : cd.getString(1),
+                                        dport,
+                                        block,
+                                        cd.isNull(2) ? null : cd.getLong(2),
+                                        cd.isNull(3) ? null : cd.getLong(3)
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+
+            return result;
         } finally {
             lock.readLock().unlock();
         }
