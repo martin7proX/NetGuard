@@ -804,7 +804,8 @@ public class AdapterRule extends RecyclerView.Adapter<AdapterRule.ViewHolder> im
                                     ClipData clip = ClipData.newPlainText("netguard", daddr);
                                     clipboard.setPrimaryClip(clip);
                                     return true;
-                                    case R.id.menu_regex:
+
+                                case R.id.menu_regex:
                                     String suggestion = daddr;
                                     if (daddr != null && !Util.isNumericAddress(daddr)) {
                                         String[] parts = daddr.split("\\.");
@@ -828,8 +829,13 @@ public class AdapterRule extends RecyclerView.Adapter<AdapterRule.ViewHolder> im
                                                 public void onClick(DialogInterface dialog, int which) {
                                                     String regexRule = input.getText().toString().trim();
                                                     if (!TextUtils.isEmpty(regexRule)) {
-                                                        DatabaseHelper.getInstance(context).updateAccess(
-                                                                rule.uid, version, protocol, regexRule, dport, time, 0, -1);
+                                                        Packet packet = new Packet();
+                                                        packet.uid = rule.uid;
+                                                        packet.version = version;
+                                                        packet.protocol = protocol;
+                                                        packet.dport = dport;
+                                                        packet.time = time;
+                                                        DatabaseHelper.getInstance(context).updateAccess(packet, regexRule, 0);
                                                         ServiceSinkhole.reload("regex allow", context, false);
                                                     }
                                                 }
@@ -839,8 +845,13 @@ public class AdapterRule extends RecyclerView.Adapter<AdapterRule.ViewHolder> im
                                                 public void onClick(DialogInterface dialog, int which) {
                                                     String regexRule = input.getText().toString().trim();
                                                     if (!TextUtils.isEmpty(regexRule)) {
-                                                        DatabaseHelper.getInstance(context).updateAccess(
-                                                                rule.uid, version, protocol, regexRule, dport, time, 1, -1);
+                                                        Packet packet = new Packet();
+                                                        packet.uid = rule.uid;
+                                                        packet.version = version;
+                                                        packet.protocol = protocol;
+                                                        packet.dport = dport;
+                                                        packet.time = time;
+                                                        DatabaseHelper.getInstance(context).updateAccess(packet, regexRule, 1);
                                                         ServiceSinkhole.reload("regex block", context, false);
                                                     }
                                                 }
