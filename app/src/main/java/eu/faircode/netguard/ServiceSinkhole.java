@@ -195,20 +195,6 @@ public class ServiceSinkhole extends VpnService implements SharedPreferences.OnS
     private static final int MSG_PACKET = 4;
     private static final int MSG_USAGE = 5;
 
-    private static final List<RegexRule> listRegexRules = new ArrayList<>();
-
-    private static class RegexRule {
-        final int uid;
-        final Pattern pattern;
-        final boolean allowed;
-
-        RegexRule(int uid, String regex, boolean allowed) {
-            this.uid = uid;
-            this.pattern = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
-            this.allowed = allowed;
-        }
-    }
-
     private enum State {none, waiting, enforcing, stats}
 
     public enum Command {run, start, reload, stop, stats, set, householding, watchdog}
